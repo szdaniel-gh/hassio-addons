@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:fhem.de)",
+      "WebFetch(domain:developers.home-assistant.io)",
+      "WebFetch(domain:contributors.home-assistant.io)",
+      "WebFetch(domain:wiki.fhem.de)"
+    ]
+  }
+}
