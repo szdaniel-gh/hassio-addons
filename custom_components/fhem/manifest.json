@@ -1,0 +1,12 @@
+{
+  "domain": "fhem",
+  "name": "FHEM",
+  "codeowners": ["@szdaniel"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/szdaniel-gh/hassio-addons.git",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "requirements": ["aiohttp>=3.9.0"],
+  "version": "1.0.0"
+}

@@ -1,0 +1,26 @@
+name: FHEM
+version: "1.0.0"
+slug: fhem
+description: FHEM home automation server with USB device support
+url: https://github.com/szdaniel-gh/hassio-addons.git
+arch:
+  - aarch64
+  - amd64
+startup: services
+boot: auto
+devices:
+  - /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0:/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0
+ports:
+  8083/tcp: 8083
+ports_description:
+  8083/tcp: FHEM WEB interface
+map:
+  - type: config
+    read_only: false
+    path: /share
+options:
+  fhem_user: ""
+  fhem_password: ""
+schema:
+  fhem_user: str
+  fhem_password: password

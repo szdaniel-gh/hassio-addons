@@ -1,0 +1,38 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to FHEM",
+        "data": {
+          "host": "FHEM host",
+          "port": "FHEM port",
+          "username": "Username",
+          "password": "Password",
+          "scan_interval": "Poll interval (seconds)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to FHEM. Check host, port, and credentials."
+    },
+    "abort": {
+      "already_configured": "This FHEM instance is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "FHEM Settings",
+        "data": {
+          "host": "FHEM host",
+          "port": "FHEM port",
+          "username": "Username",
+          "password": "Password",
+          "scan_interval": "Poll interval (seconds)",
+          "devices": "Devices (comma-separated, or * for all)",
+          "excluded_readings": "Excluded readings (comma-separated)"
+        }
+      }
+    }
+  }
+}
