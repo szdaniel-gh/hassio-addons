@@ -1,5 +1,5 @@
 name: FHEM
-version: "1.0.0"
+version: "1.1.0"
 slug: fhem
 description: FHEM home automation server with USB device support
 url: https://fhem.de
@@ -15,9 +15,8 @@ ports:
 ports_description:
   8083/tcp: FHEM WEB interface
 map:
-  - type: config
-    read_only: false
-    path: /share
+  - type: data
+    path: /opt/fhem
 options:
   fhem_user: ""
   fhem_password: ""

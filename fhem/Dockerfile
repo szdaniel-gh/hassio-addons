@@ -1,8 +1,7 @@
 ARG BUILD_FROM=ghcr.io/fhem/fhem-minimal-docker:5-bookworm
 FROM $BUILD_FROM
 
-# FHEM data persists in /opt/fhem (mapped to /share on host)
-VOLUME /opt/fhem
+# FHEM data lives in /opt/fhem, mounted persistently via the 'data' map in config.yaml
 
 EXPOSE 8083
 
