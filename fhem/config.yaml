@@ -2,7 +2,7 @@ name: FHEM
 version: "1.0.0"
 slug: fhem
 description: FHEM home automation server with USB device support
-url: https://github.com/szdaniel-gh/hassio-addons.git
+url: https://fhem.de
 arch:
   - aarch64
   - amd64
