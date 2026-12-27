@@ -11,7 +11,9 @@
 OPTIONS_FILE=${OPTIONS_FILE:-/data/options.json}
 FHEM_DIR=${FHEM_DIR:-/opt/fhem}
 CONFIG=${CONFIG:-fhem.cfg}
-FHEM_DEVICE=${FHEM_DEVICE:-/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0}
+FHEM_DEVICE=${FHEM_DEVICE:-/dev/ttyUSB0}
+OLD_DEVICE_PATH=/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0
+cfg="$FHEM_DIR/$CONFIG"
 
 # FHEM runs as the fhem user, but the Supervisor-mapped device node is not
 # guaranteed to be group dialout inside the container, so make it accessible.
@@ -52,12 +54,18 @@ if [ -e "$FHEM_DEVICE" ]; then
   fi
 fi
 
+# Point FHEM at the fixed container path: the device is mapped to
+# $FHEM_DEVICE inside the container, so rewrite any stale by-id
+# references in fhem.cfg (e.g. the CUL868 define).
+if [ -f "$cfg" ] && [ "$FHEM_DEVICE" != "$OLD_DEVICE_PATH" ]; then
+  sed -i "s|$OLD_DEVICE_PATH|$FHEM_DEVICE|g" "$cfg"
+fi
+
 [ -f "$OPTIONS_FILE" ] || exit 0
 
 user=$(jq -r '.fhem_user // ""' "$OPTIONS_FILE" 2>/dev/null) || exit 0
 password=$(jq -r '.fhem_password // ""' "$OPTIONS_FILE" 2>/dev/null) || exit 0
 
-cfg="$FHEM_DIR/$CONFIG"
 [ -f "$cfg" ] || exit 0
 
 # Drop previously managed auth lines, keeping any other allowedWEB attrs.

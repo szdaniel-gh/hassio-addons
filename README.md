@@ -88,13 +88,13 @@ Set both to require Basic Auth on the FHEM web interface. The add-on applies the
 
 ## USB Device Mapping
 
-The FHEM add-on maps a specific FTDI USB serial device into the container. The device path is configured in `fhem/config.yaml`:
+The FHEM add-on maps a specific FTDI USB serial device into the container at a fixed path. The host path is configured in `fhem/config.yaml`:
 
 ```
-/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0
+/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0  ->  /dev/ttyUSB0
 ```
 
-This path is stable because it's based on the device's serial number, not the USB port. If you need to use a different device, update the path in `config.yaml` (and the default in `fhem/pre-start.sh`) and rebuild the add-on. The add-on sets `uart: true` in `fhem/config.yaml`, which grants the device-cgroup access for `ttyUSB` devices — without it, FHEM gets "Permission denied" opening the device even when the node is mode 777. It also disables AppArmor (`apparmor: false`), since the default profile denies opening the device. `pre-start.sh` additionally makes the mapped device accessible to the `fhem` user on start (chmod, or group membership if the device is bind-mounted read-only).
+The host path is stable because it's based on the device's serial number, not the USB port, and FHEM always sees `/dev/ttyUSB0` inside the container. `pre-start.sh` rewrites any stale by-id references in `fhem.cfg` (e.g. the `CUL868` define) to `/dev/ttyUSB0` on start. If you need to use a different device, update the host path in `config.yaml` (and `OLD_DEVICE_PATH` in `fhem/pre-start.sh`) and rebuild the add-on. The add-on sets `uart: true` in `fhem/config.yaml`, which grants the device-cgroup access for `ttyUSB` devices — without it, FHEM gets "Permission denied" opening the device even when the node is mode 777. It also disables AppArmor (`apparmor: false`), since the default profile denies opening the device. `pre-start.sh` additionally makes the mapped device accessible to the `fhem` user on start (chmod, or group membership if the device is bind-mounted read-only).
 
 To find your device's path, run `ls /dev/serial/by-id/` on the HAOS host.
 

@@ -1,5 +1,5 @@
 name: FHEM
-version: "1.2.7"
+version: "1.2.8"
 slug: fhem
 description: FHEM home automation server with USB device support
 url: https://fhem.de
@@ -13,7 +13,7 @@ uart: true
 # (EACCES despite mode 777 and the uart cgroup rule), so run unconfined.
 apparmor: false
 devices:
-  - /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0:/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0
+  - /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0:/dev/ttyUSB0
 ports:
   8083/tcp: 8083
 ports_description:
