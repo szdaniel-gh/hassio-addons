@@ -19,13 +19,19 @@ FHEM_DEVICE=${FHEM_DEVICE:-/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-i
 # mount), fall back to adding fhem to the node's group instead.
 # Only the mapped device is affected. Skip if the device is absent.
 if [ -e "$FHEM_DEVICE" ]; then
-  if ! chmod 666 "$FHEM_DEVICE" 2>/dev/null; then
+  if chmod 666 "$FHEM_DEVICE" 2>/dev/null; then
+    echo "pre-start: made $FHEM_DEVICE accessible (chmod 666)"
+  else
     gid=$(stat -c %g "$FHEM_DEVICE" 2>/dev/null)
+    mode=$(stat -c %a "$FHEM_DEVICE" 2>/dev/null)
+    echo "pre-start: cannot chmod $FHEM_DEVICE (mode=$mode gid=$gid), adding fhem to node group"
     if [ -n "$gid" ]; then
-      getent group "$gid" >/dev/null || groupadd --non-unique -g "$gid" devicegrp
-      usermod --append --groups "$gid" fhem
+      getent group "$gid" >/dev/null || groupadd --non-unique -g "$gid" "devicegrp$gid"
+      usermod --append --groups "$gid" fhem && echo "pre-start: fhem added to group $gid"
     fi
   fi
+else
+  echo "pre-start: device $FHEM_DEVICE not present, skipping"
 fi
 
 [ -f "$OPTIONS_FILE" ] || exit 0
