@@ -1,5 +1,5 @@
 name: FHEM
-version: "1.2.8"
+version: "1.2.9"
 slug: fhem
 description: FHEM home automation server with USB device support
 url: https://fhem.de
@@ -9,9 +9,9 @@ arch:
 startup: services
 boot: auto
 uart: true
-# Docker's default AppArmor profile denies opening the device
-# (EACCES despite mode 777 and the uart cgroup rule), so run unconfined.
-apparmor: false
+# AppArmor stays enabled (default). Opening via the host by-id path was
+# denied, but the fixed /dev/ttyUSB0 mapping works under the default
+# profile; do not disable AppArmor for this.
 devices:
   - /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0:/dev/ttyUSB0
 ports:

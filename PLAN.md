@@ -39,8 +39,9 @@
 - Device path: `/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0` (FTDI FT232R with serial A50285BI) on the host, mapped to `/dev/ttyUSB0` inside the container
 - The host symlink is stable across USB port changes because it's based on the device serial number; the fixed container path keeps FHEM's device define stable regardless of host `ttyUSB` numbering
 - `pre-start.sh` rewrites any stale by-id references in `fhem.cfg` (e.g. the `CUL868` define) to `/dev/ttyUSB0` on start
-- `uart: true` in `config.yaml` is required: it grants the device-cgroup rule for `ttyUSB` (major 188). Without it, `open()` on the device fails with "Permission denied" even though the node is mode 777 (verified against the live log: mode=777, gid=0, still denied). `usb: true` would only cover `/dev/bus/usb` (major 189)
-- `apparmor: false` in `config.yaml`: Docker's default AppArmor profile still denies opening the device (EACCES despite mode 777 and the cgroup rule), so the add-on runs unconfined. Acceptable for a dedicated FHEM container with a single mapped device
+- `uart: true` in `config.yaml` grants the device-cgroup rule for `ttyUSB` (major 188); `usb: true` would only cover `/dev/bus/usb` (major 189)
+- AppArmor stays enabled (default profile, no `apparmor: false` in `config.yaml`): opening via the by-id path failed with EACCES even at mode 777, but the fixed `/dev/ttyUSB0` path works under the default profile
+- The decisive fix was mapping the host by-id device to `/dev/ttyUSB0` inside the container (add-on 1.2.8): opening via the by-id path kept failing with "Permission denied" even with `uart: true`, `apparmor: false`, and the `pre-start.sh` permission fixes all applied; the fixed `/dev/ttyUSB0` path works (confirmed on HAOS, 2026-12-27). `uart: true` is retained as the device-cgroup grant
 - Only this specific device is accessible to the container (more secure than mapping all USB devices): the `devices` mapping is the only node present in the container, even though `uart: true` permits the whole `ttyUSB` class in the cgroup
 - `pre-start.sh` makes the mapped device accessible to the unprivileged `fhem` user on start: it tries `chmod 666` first, but Supervisor bind-mounts the node read-only, so on failure it adds `fhem` to the node's group instead (the mapped node is not guaranteed to be group `dialout` inside the container, which otherwise causes "Permission denied")
 
@@ -62,7 +63,7 @@
 - The add-on's `fhem_user`/`fhem_password` options are applied by `fhem/pre-start.sh`, installed as `/docker/pre-start.sh` and run by the fhem-docker entrypoint before FHEM starts
 - The script writes an `allowedWEB` allowed device with a salted SHA256 `basicAuth` hash and `validFor WEB` into `fhem.cfg` (same format as `set ... basicAuth`); the password is never stored in plain text
 - Applied on every start from `/data/options.json` and deliberately not saved via FHEM, so changing or clearing the credentials takes effect on restart
-- The same script also makes the mapped USB device accessible to the `fhem` user before FHEM starts (see USB device mapping)
+- The same script also makes the mapped USB device accessible to the `fhem` user, rewrites stale by-id references in `fhem.cfg` to `/dev/ttyUSB0`, and self-tests opening the device as `fhem` (see USB device mapping)
 
 ## FHEM data persistence
 - The fhem-docker image hardcodes `/opt/fhem` as its data directory (no env var to relocate it)
@@ -82,6 +83,7 @@
   - Add-on web auth: set, change, and clear credentials via `pre-start.sh` (401 unauthenticated/bad, 200 good; hashed only, no duplicates, lines removed when cleared)
   - Switch on/off value mapping for all four binary readings (stubbed-HA unit test)
   - USB device permissions: reproduced "Permission denied" for the `fhem` user with a `660 root:root` device node; `pre-start.sh` chmod 666 fixes it (verified in the built image). Supervisor bind-mounts the node read-only, so `chmod` fails with "Read-only file system"; the group-membership fallback was verified against a read-only bind mount (auth path re-verified after the change)
+  - CUL868 on HAOS: mapping the host by-id device to `/dev/ttyUSB0` inside the container fixed "Permission denied" (add-on 1.2.8, confirmed by the user 2026-12-27) after chmod, group fallback, `uart: true`, and `apparmor: false` alone had not
 - Integration polling (`api.py`) is not verified against live FHEM — see Known issues
 
 # Known issues

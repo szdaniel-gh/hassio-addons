@@ -81,6 +81,7 @@ Set both to require Basic Auth on the FHEM web interface. The add-on applies the
 - Auto-discovers all FHEM devices and creates sensors for each reading
 - Creates switch entities for on/off readings (onOff, openClosed, lockedUnlocked, activeInactive), each with its own on/off values
 - Optional FHEM web authentication via add-on options (hashed, applied on start)
+- FTDI USB device mapped to `/dev/ttyUSB0` inside the container (CUL868 works on HAOS)
 - Polls FHEM via HTTP API (`/fhem?cmd=...&XHR=1`)
 - Change settings after setup via **Configure** button (options flow) — changes apply immediately without restart
 - Filter which devices to monitor and which readings to exclude
@@ -94,7 +95,7 @@ The FHEM add-on maps a specific FTDI USB serial device into the container at a f
 /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0  ->  /dev/ttyUSB0
 ```
 
-The host path is stable because it's based on the device's serial number, not the USB port, and FHEM always sees `/dev/ttyUSB0` inside the container. `pre-start.sh` rewrites any stale by-id references in `fhem.cfg` (e.g. the `CUL868` define) to `/dev/ttyUSB0` on start. If you need to use a different device, update the host path in `config.yaml` (and `OLD_DEVICE_PATH` in `fhem/pre-start.sh`) and rebuild the add-on. The add-on sets `uart: true` in `fhem/config.yaml`, which grants the device-cgroup access for `ttyUSB` devices — without it, FHEM gets "Permission denied" opening the device even when the node is mode 777. It also disables AppArmor (`apparmor: false`), since the default profile denies opening the device. `pre-start.sh` additionally makes the mapped device accessible to the `fhem` user on start (chmod, or group membership if the device is bind-mounted read-only).
+The host path is stable because it's based on the device's serial number, not the USB port, and FHEM always sees `/dev/ttyUSB0` inside the container — opening via the by-id path failed with "Permission denied" on HAOS, while the fixed `/dev/ttyUSB0` mapping works. `pre-start.sh` rewrites any stale by-id references in `fhem.cfg` (e.g. the `CUL868` define) to `/dev/ttyUSB0` on start and logs whether the `fhem` user can open the device. If you need to use a different device, update the host path in `config.yaml` (and `OLD_DEVICE_PATH` in `fhem/pre-start.sh`) and rebuild the add-on. The add-on also sets `uart: true` (device-cgroup access for `ttyUSB`), and `pre-start.sh` makes the mapped device accessible to the `fhem` user on start (chmod, or group membership if the device is bind-mounted read-only). AppArmor stays enabled — the fixed `/dev/ttyUSB0` path works under the default profile.
 
 To find your device's path, run `ls /dev/serial/by-id/` on the HAOS host.
 
