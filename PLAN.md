@@ -38,7 +38,8 @@
 - The FHEM add-on maps a specific USB serial device via the `devices` field in `config.yaml`
 - Device path: `/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0` (FTDI FT232R with serial A50285BI)
 - The symlink is stable across USB port changes because it's based on the device serial number
-- Only this specific device is accessible to the container (more secure than mapping all USB devices)
+- `uart: true` in `config.yaml` is required: it grants the device-cgroup rule for `ttyUSB` (major 188). Without it, `open()` on the device fails with "Permission denied" even though the node is mode 777 (verified against the live log: mode=777, gid=0, still denied). `usb: true` would only cover `/dev/bus/usb` (major 189)
+- Only this specific device is accessible to the container (more secure than mapping all USB devices): the `devices` mapping is the only node present in the container, even though `uart: true` permits the whole `ttyUSB` class in the cgroup
 - `pre-start.sh` makes the mapped device accessible to the unprivileged `fhem` user on start: it tries `chmod 666` first, but Supervisor bind-mounts the node read-only, so on failure it adds `fhem` to the node's group instead (the mapped node is not guaranteed to be group `dialout` inside the container, which otherwise causes "Permission denied")
 
 ## Data flow

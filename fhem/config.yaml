@@ -1,5 +1,5 @@
 name: FHEM
-version: "1.2.3"
+version: "1.2.5"
 slug: fhem
 description: FHEM home automation server with USB device support
 url: https://fhem.de
@@ -8,6 +8,7 @@ arch:
   - amd64
 startup: services
 boot: auto
+uart: true
 devices:
   - /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0:/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0
 ports:
