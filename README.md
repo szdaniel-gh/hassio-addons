@@ -6,12 +6,10 @@ FHEM home automation server as a Home Assistant OS add-on, with a custom integra
 
 | Environment | Add-on | Integration |
 |-------------|--------|-------------|
-| **Home Assistant OS** | Yes — install from add-on store | Yes — defaults work out of the box* |
+| **Home Assistant OS** | Yes — install from add-on store | Yes — defaults work out of the box |
 | **Home Assistant Core** | No — no Supervisor | Yes — requires external FHEM, set host manually |
 
 On **HA Core**, FHEM must run separately (native install or Docker). Map the USB device to the FHEM process (e.g., `--device=/dev/serial/by-id/...` in Docker), then point the integration at its address.
-
-\* Entity discovery is currently broken against recent FHEM versions: the integration's HTTP client does not yet handle FHEM's CSRF token and plain-text responses, so no entities are created. The add-on itself (FHEM web interface, USB device) works. See `PLAN.md` ("Known issues") for details.
 
 ## Installation
 

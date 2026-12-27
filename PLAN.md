@@ -5,7 +5,7 @@
 - USB radio/transceiver: mapped to the FHEM add-on container via `devices` in config.yaml (HAOS); mapped to the external FHEM process manually (HA Core)
 
 ## Environment compatibility
-- **HAOS:** add-on + integration; the add-on works out of the box (Supervisor handles USB mapping, data persistence, hostname resolution). Integration polling against current FHEM is not yet working — see Known issues
+- **HAOS:** add-on + integration; everything works out of the box (Supervisor handles USB mapping, data persistence, hostname resolution)
 - **HA Core:** integration only; no Supervisor means no add-on system. FHEM must run externally. The integration's default host `fhem` does not resolve — users must set the actual FHEM address
 - The integration code itself (`api.py`) is environment-agnostic: plain HTTP via aiohttp, no platform-specific APIs
 
@@ -23,10 +23,9 @@
 - Add-on hostname in HAOS is `fhem` (the add-on slug), accessible on port 8083
 
 ## Communication: FHEM HTTP API
-- FHEM exposes `/fhem?cmd=<command>&XHR=1` for all operations
-- Supports list, get, set commands with optional basic auth
+- FHEM exposes `/fhem?cmd=<command>&XHR=1` for all operations, with optional basic auth
+- `cmd=` requests require the `fwcsrf` CSRF token (taken from the `X-FHEM-csrfToken` response header); responses are plain text, not JSON, so `api.py` parses `list` and `list <device>` output textually
 - Simple, well-documented, no additional dependencies beyond aiohttp
-- Intended design; the current `api.py` does not yet match current FHEM behaviour — see Known issues
 
 ## Entity model: Auto-discovery
 - Polls all FHEM devices on configurable interval (default 30s)
@@ -84,10 +83,7 @@
   - Switch on/off value mapping for all four binary readings (stubbed-HA unit test)
   - USB device permissions: reproduced "Permission denied" for the `fhem` user with a `660 root:root` device node; `pre-start.sh` chmod 666 fixes it (verified in the built image). Supervisor bind-mounts the node read-only, so `chmod` fails with "Read-only file system"; the group-membership fallback was verified against a read-only bind mount (auth path re-verified after the change)
   - CUL868 on HAOS: mapping the host by-id device to `/dev/ttyUSB0` inside the container fixed "Permission denied" (add-on 1.2.8, confirmed by the user 2026-12-27) after chmod, group fallback, `uart: true`, and `apparmor: false` alone had not
-- Integration polling (`api.py`) is not verified against live FHEM — see Known issues
-
-# Known issues
-- `api.py` does not work against current FHEM (verified 2026-12-27): `list D` returns "No device named D found", `get <device> JSON` is an unknown argument, `cmd=` requests without the `fwcsrf` CSRF token return 400, and `XHR=1` responses are plain text, not JSON, so `resp.json()` fails. The coordinator therefore creates no entities. Fix: fetch the CSRF token, use `list` / `list <device>` and parse the text output.
+  - Integration API (`api.py`) against a live FHEM container: device listing, reading parsing, `set` commands, and Basic Auth (correct accepted, wrong/anonymous rejected) all work after switching to CSRF-token + plain-text parsing
 
 # Process
 - Ask clarifying questions
