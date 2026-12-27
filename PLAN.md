@@ -1,0 +1,86 @@
+# Architecture
+- Operating system: Home Assistant OS (HAOS) on Raspberry Pi, also compatible with HA Core
+- Home Assistant: HAOS with add-on support; HA Core uses the integration only
+- FHEM: runs as an HA add-on on HAOS; runs externally (native or Docker) on HA Core
+- USB radio/transceiver: mapped to the FHEM add-on container via `devices` in config.yaml (HAOS); mapped to the external FHEM process manually (HA Core)
+
+## Environment compatibility
+- **HAOS:** add-on + integration; the add-on works out of the box (Supervisor handles USB mapping, data persistence, hostname resolution). Integration polling against current FHEM is not yet working — see Known issues
+- **HA Core:** integration only; no Supervisor means no add-on system. FHEM must run externally. The integration's default host `fhem` does not resolve — users must set the actual FHEM address
+- The integration code itself (`api.py`) is environment-agnostic: plain HTTP via aiohttp, no platform-specific APIs
+
+# Task
+- Create a Home Assistant compatible app for the FHEM solution
+- FHEM Url: https://fhem.de/#Download
+- Home Assistant App should be able to map USB connected device.
+
+# Design Decisions
+
+## Integration type: Custom component + HA add-on
+- HAOS has a proper add-on system for running FHEM as a container
+- The add-on (`fhem/`) runs the official FHEM Docker image with USB device support
+- The custom integration (`custom_components/fhem/`) connects to the add-on's HTTP API
+- Add-on hostname in HAOS is `fhem` (the add-on slug), accessible on port 8083
+
+## Communication: FHEM HTTP API
+- FHEM exposes `/fhem?cmd=<command>&XHR=1` for all operations
+- Supports list, get, set commands with optional basic auth
+- Simple, well-documented, no additional dependencies beyond aiohttp
+- Intended design; the current `api.py` does not yet match current FHEM behaviour — see Known issues
+
+## Entity model: Auto-discovery
+- Polls all FHEM devices on configurable interval (default 30s)
+- Creates one sensor per reading per device
+- Creates switch entities for binary readings (onOff, openClosed, lockedUnlocked, activeInactive), each with its own on/off values (on/off, open/closed, locked/unlocked, active/inactive) used for both reading and `set` commands
+- Device info derived from FHEM device TYPE attribute
+
+## USB device mapping
+- The FHEM add-on maps a specific USB serial device via the `devices` field in `config.yaml`
+- Device path: `/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0` (FTDI FT232R with serial A50285BI)
+- The symlink is stable across USB port changes because it's based on the device serial number
+- Only this specific device is accessible to the container (more secure than mapping all USB devices)
+
+## Data flow
+1. FHEM add-on starts as a Docker container with USB/UART access
+2. FHEM server listens on port 8083 inside the container
+3. Integration config flow connects to `fhem:8083` (the add-on's hostname)
+4. Coordinator polls FHEM via HTTP API, caches device+reading data
+5. Sensors and switches are created from FHEM readings
+6. Switch commands are sent back to FHEM via HTTP API
+
+## Configuration persistence
+- HA persists config entries automatically in `<config>/.storage/core.config_entries`
+- Options flow allows users to change settings (host, port, credentials, scan_interval) after initial setup via the UI
+- Options are stored separately from initial data; at runtime they are merged (`{**entry.data, **entry.options}`) with options taking precedence
+- An update listener triggers integration reload when options change, so new settings take effect immediately without restart
+
+## Add-on web auth
+- The add-on's `fhem_user`/`fhem_password` options are applied by `fhem/pre-start.sh`, installed as `/docker/pre-start.sh` and run by the fhem-docker entrypoint before FHEM starts
+- The script writes an `allowedWEB` allowed device with a salted SHA256 `basicAuth` hash and `validFor WEB` into `fhem.cfg` (same format as `set ... basicAuth`); the password is never stored in plain text
+- Applied on every start from `/data/options.json` and deliberately not saved via FHEM, so changing or clearing the credentials takes effect on restart
+
+## FHEM data persistence
+- The fhem-docker image hardcodes `/opt/fhem` as its data directory (no env var to relocate it)
+- The add-on maps its private `data` storage to `/opt/fhem` (`map: type: data, path: /opt/fhem`)
+- `data` is the add-on's private persistent directory, always mounted read/write
+- FHEM configuration, logs, and state survive add-on updates and reinstalls
+
+## Sensor configuration persistence
+- Users can filter which FHEM devices to monitor via `devices` option (comma-separated list or `*` for all)
+- Users can exclude specific readings via `excluded_readings` option (comma-separated list)
+- These filters are stored in `entry.options` and persist across HA restarts
+- Entity customizations (renamed entities, changed icons, etc.) are persisted by HA's entity registry using stable unique_ids (`{device_name}_{reading_name}`, with a `_switch` suffix for switches)
+- Filters apply to both sensors and switches; excluded readings are skipped in both platforms
+
+# Testing
+- No automated tests. Verified manually against a live FHEM container (2026-12-27):
+  - Add-on web auth: set, change, and clear credentials via `pre-start.sh` (401 unauthenticated/bad, 200 good; hashed only, no duplicates, lines removed when cleared)
+  - Switch on/off value mapping for all four binary readings (stubbed-HA unit test)
+- Integration polling (`api.py`) is not verified against live FHEM — see Known issues
+
+# Known issues
+- `api.py` does not work against current FHEM (verified 2026-12-27): `list D` returns "No device named D found", `get <device> JSON` is an unknown argument, `cmd=` requests without the `fwcsrf` CSRF token return 400, and `XHR=1` responses are plain text, not JSON, so `resp.json()` fails. The coordinator therefore creates no entities. Fix: fetch the CSRF token, use `list` / `list <device>` and parse the text output.
+
+# Process
+- Ask clarifying questions
+

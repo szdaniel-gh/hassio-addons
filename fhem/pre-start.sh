@@ -1,0 +1,41 @@
+#!/bin/sh
+# Apply add-on web credentials (fhem_user/fhem_password) to FHEM.
+# Installed as /docker/pre-start.sh by the Dockerfile; the fhem-docker
+# entrypoint runs it before FHEM starts, so it edits fhem.cfg directly
+# instead of going through the (then unauthenticated) HTTP API.
+# Runs on every start: replaces the previously managed allowedWEB lines,
+# so changing or clearing the credentials takes effect on restart.
+# The password is stored only as a salted SHA256 hash (same format as
+# `set allowedWEB basicAuth`), never in plain text.
+
+OPTIONS_FILE=${OPTIONS_FILE:-/data/options.json}
+FHEM_DIR=${FHEM_DIR:-/opt/fhem}
+CONFIG=${CONFIG:-fhem.cfg}
+
+[ -f "$OPTIONS_FILE" ] || exit 0
+
+user=$(jq -r '.fhem_user // ""' "$OPTIONS_FILE" 2>/dev/null) || exit 0
+password=$(jq -r '.fhem_password // ""' "$OPTIONS_FILE" 2>/dev/null) || exit 0
+
+cfg="$FHEM_DIR/$CONFIG"
+[ -f "$cfg" ] || exit 0
+
+# Drop previously managed auth lines, keeping any other allowedWEB attrs.
+sed -i -E '/^(define allowedWEB |attr allowedWEB (basicAuth|validFor) )/d' "$cfg"
+
+[ -n "$user" ] && [ -n "$password" ] || exit 0
+
+hash=$(USER="$user" PASS="$password" perl -MDigest::SHA -e \
+  'my $salt = sprintf "%08X", int(rand(4294967296));
+   print "SHA256:$salt:" . Digest::SHA::sha256_base64("$salt:$ENV{USER}:$ENV{PASS}")')
+[ -n "$hash" ] || exit 1
+
+cat >> "$cfg" <<EOF
+define allowedWEB allowed
+attr allowedWEB basicAuth $hash
+attr allowedWEB validFor WEB
+EOF
+
+# FHEM runs as the fhem user; sed/cat ran as root.
+chown "${FHEM_UID:-6061}:${FHEM_GID:-6061}" "$cfg"
+chmod 640 "$cfg"

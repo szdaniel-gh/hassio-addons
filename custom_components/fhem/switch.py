@@ -13,8 +13,13 @@ from .entity import FhemEntity
 
 _LOGGER = logging.getLogger(__name__)
 
-# Readings that map to on/off switches
-SWITCH_READINGS = {"onOff", "openClosed", "lockedUnlocked", "activeInactive"}
+# Binary readings and the (on, off) values that mean on/off for each.
+SWITCH_READINGS = {
+    "onOff": ("on", "off"),
+    "openClosed": ("open", "closed"),
+    "lockedUnlocked": ("locked", "unlocked"),
+    "activeInactive": ("active", "inactive"),
+}
 
 
 def _parse_device_filter(devices_str: str) -> set[str] | None:
@@ -64,19 +69,23 @@ class FhemSwitch(FhemEntity, SwitchEntity):
     ):
         super().__init__(coordinator, device_name)
         self._reading_name = reading_name
+        self._on_value, self._off_value = SWITCH_READINGS[reading_name]
         self._attr_unique_id = f"{device_name}_{reading_name}_switch"
         self._attr_name = reading_name
 
     @property
     def is_on(self) -> bool:
         readings = self.coordinator.data.get(self._device_name, {}).get("readings", {})
-        value = readings.get(self._reading_name, "")
-        return value in ("on", "open", "locked", "active")
+        return readings.get(self._reading_name) == self._on_value
 
     async def async_turn_on(self, **kwargs) -> None:
-        await self.coordinator.api.set_value(self._device_name, f"{self._reading_name} on")
+        await self.coordinator.api.set_value(
+            self._device_name, f"{self._reading_name} {self._on_value}"
+        )
         await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs) -> None:
-        await self.coordinator.api.set_value(self._device_name, f"{self._reading_name} off")
+        await self.coordinator.api.set_value(
+            self._device_name, f"{self._reading_name} {self._off_value}"
+        )
         await self.coordinator.async_request_refresh()

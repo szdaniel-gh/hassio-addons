@@ -5,4 +5,8 @@ FROM $BUILD_FROM
 
 EXPOSE 8083
 
+# Apply add-on web credentials before FHEM starts (see pre-start.sh)
+COPY pre-start.sh /docker/pre-start.sh
+RUN chmod +x /docker/pre-start.sh
+
 # Use the default FHEM entrypoint
