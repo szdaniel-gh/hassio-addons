@@ -39,6 +39,19 @@ else
   echo "pre-start: device $FHEM_DEVICE not present, skipping"
 fi
 
+# Self-test: open the device as the fhem user, the way FHEM will.
+# Distinguishes policy denials (Permission denied) from a missing
+# device (No such device or address, on a node with no hardware behind it).
+if [ -e "$FHEM_DEVICE" ]; then
+  echo "pre-start: device check: $(ls -l "$FHEM_DEVICE" 2>&1)"
+  echo "pre-start: fhem user: $(id fhem 2>&1)"
+  if su fhem -c "exec 3<> $FHEM_DEVICE" 2>/tmp/fhem-device-open.err; then
+    echo "pre-start: fhem can open $FHEM_DEVICE"
+  else
+    echo "pre-start: fhem CANNOT open $FHEM_DEVICE: $(cat /tmp/fhem-device-open.err)"
+  fi
+fi
+
 [ -f "$OPTIONS_FILE" ] || exit 0
 
 user=$(jq -r '.fhem_user // ""' "$OPTIONS_FILE" 2>/dev/null) || exit 0
