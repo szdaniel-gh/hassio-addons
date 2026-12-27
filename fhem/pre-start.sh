@@ -11,6 +11,14 @@
 OPTIONS_FILE=${OPTIONS_FILE:-/data/options.json}
 FHEM_DIR=${FHEM_DIR:-/opt/fhem}
 CONFIG=${CONFIG:-fhem.cfg}
+FHEM_DEVICE=${FHEM_DEVICE:-/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0}
+
+# FHEM runs as the fhem user, but the Supervisor-mapped device node is not
+# guaranteed to be group dialout inside the container, so make it accessible.
+# Only the mapped device is affected. Skip if the device is absent.
+if [ -e "$FHEM_DEVICE" ]; then
+  chmod 666 "$FHEM_DEVICE" || exit 1
+fi
 
 [ -f "$OPTIONS_FILE" ] || exit 0
 

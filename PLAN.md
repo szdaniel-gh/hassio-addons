@@ -39,6 +39,7 @@
 - Device path: `/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0` (FTDI FT232R with serial A50285BI)
 - The symlink is stable across USB port changes because it's based on the device serial number
 - Only this specific device is accessible to the container (more secure than mapping all USB devices)
+- `pre-start.sh` sets the mapped device to mode 666 on start: the Supervisor-mapped node is not guaranteed to be group `dialout` inside the container, and FHEM runs as the unprivileged `fhem` user, which otherwise gets "Permission denied" opening the device
 
 ## Data flow
 1. FHEM add-on starts as a Docker container with USB/UART access
@@ -58,6 +59,7 @@
 - The add-on's `fhem_user`/`fhem_password` options are applied by `fhem/pre-start.sh`, installed as `/docker/pre-start.sh` and run by the fhem-docker entrypoint before FHEM starts
 - The script writes an `allowedWEB` allowed device with a salted SHA256 `basicAuth` hash and `validFor WEB` into `fhem.cfg` (same format as `set ... basicAuth`); the password is never stored in plain text
 - Applied on every start from `/data/options.json` and deliberately not saved via FHEM, so changing or clearing the credentials takes effect on restart
+- The same script also sets the mapped USB device to mode 666 before FHEM starts (see USB device mapping)
 
 ## FHEM data persistence
 - The fhem-docker image hardcodes `/opt/fhem` as its data directory (no env var to relocate it)
@@ -76,6 +78,7 @@
 - No automated tests. Verified manually against a live FHEM container (2026-12-27):
   - Add-on web auth: set, change, and clear credentials via `pre-start.sh` (401 unauthenticated/bad, 200 good; hashed only, no duplicates, lines removed when cleared)
   - Switch on/off value mapping for all four binary readings (stubbed-HA unit test)
+  - USB device permissions: reproduced "Permission denied" for the `fhem` user with a `660 root:root` device node; `pre-start.sh` chmod 666 fixes it (verified in the built image; auth path re-verified after the change)
 - Integration polling (`api.py`) is not verified against live FHEM — see Known issues
 
 # Known issues

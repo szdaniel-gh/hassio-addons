@@ -1,5 +1,5 @@
 name: FHEM
-version: "1.2.0"
+version: "1.2.1"
 slug: fhem
 description: FHEM home automation server with USB device support
 url: https://fhem.de

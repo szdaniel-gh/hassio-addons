@@ -6,10 +6,12 @@ FHEM home automation server as a Home Assistant OS add-on, with a custom integra
 
 | Environment | Add-on | Integration |
 |-------------|--------|-------------|
-| **Home Assistant OS** | Yes — install from add-on store | Yes — defaults work out of the box |
+| **Home Assistant OS** | Yes — install from add-on store | Yes — defaults work out of the box* |
 | **Home Assistant Core** | No — no Supervisor | Yes — requires external FHEM, set host manually |
 
 On **HA Core**, FHEM must run separately (native install or Docker). Map the USB device to the FHEM process (e.g., `--device=/dev/serial/by-id/...` in Docker), then point the integration at its address.
+
+\* Entity discovery is currently broken against recent FHEM versions: the integration's HTTP client does not yet handle FHEM's CSRF token and plain-text responses, so no entities are created. The add-on itself (FHEM web interface, USB device) works. See `PLAN.md` ("Known issues") for details.
 
 ## Installation
 
@@ -92,7 +94,7 @@ The FHEM add-on maps a specific FTDI USB serial device into the container. The d
 /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0
 ```
 
-This path is stable because it's based on the device's serial number, not the USB port. If you need to use a different device, update the path in `config.yaml` and rebuild the add-on.
+This path is stable because it's based on the device's serial number, not the USB port. If you need to use a different device, update the path in `config.yaml` (and the default in `fhem/pre-start.sh`) and rebuild the add-on. The add-on makes the mapped device accessible to the `fhem` user on start, so "Permission denied" opening the device should not occur.
 
 To find your device's path, run `ls /dev/serial/by-id/` on the HAOS host.
 
