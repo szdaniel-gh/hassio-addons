@@ -15,9 +15,17 @@ FHEM_DEVICE=${FHEM_DEVICE:-/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-i
 
 # FHEM runs as the fhem user, but the Supervisor-mapped device node is not
 # guaranteed to be group dialout inside the container, so make it accessible.
+# Try chmod first; if the node is on a read-only mount (Supervisor bind
+# mount), fall back to adding fhem to the node's group instead.
 # Only the mapped device is affected. Skip if the device is absent.
 if [ -e "$FHEM_DEVICE" ]; then
-  chmod 666 "$FHEM_DEVICE" || exit 1
+  if ! chmod 666 "$FHEM_DEVICE" 2>/dev/null; then
+    gid=$(stat -c %g "$FHEM_DEVICE" 2>/dev/null)
+    if [ -n "$gid" ]; then
+      getent group "$gid" >/dev/null || groupadd --non-unique -g "$gid" devicegrp
+      usermod --append --groups "$gid" fhem
+    fi
+  fi
 fi
 
 [ -f "$OPTIONS_FILE" ] || exit 0

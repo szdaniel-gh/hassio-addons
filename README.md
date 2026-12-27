@@ -94,7 +94,7 @@ The FHEM add-on maps a specific FTDI USB serial device into the container. The d
 /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0
 ```
 
-This path is stable because it's based on the device's serial number, not the USB port. If you need to use a different device, update the path in `config.yaml` (and the default in `fhem/pre-start.sh`) and rebuild the add-on. The add-on makes the mapped device accessible to the `fhem` user on start, so "Permission denied" opening the device should not occur.
+This path is stable because it's based on the device's serial number, not the USB port. If you need to use a different device, update the path in `config.yaml` (and the default in `fhem/pre-start.sh`) and rebuild the add-on. The add-on makes the mapped device accessible to the `fhem` user on start (chmod, or group membership if the device is bind-mounted read-only), so "Permission denied" opening the device should not occur.
 
 To find your device's path, run `ls /dev/serial/by-id/` on the HAOS host.
 
