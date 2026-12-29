@@ -4,6 +4,11 @@ import logging
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import (
+    SensorDeviceClass,
+    UnitOfSignalStrength,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -14,6 +19,32 @@ from .entity import FhemEntity
 _LOGGER = logging.getLogger(__name__)
 
 SKIP_READINGS = {"state", "eventCount", "saveState", "readingsGroup"}
+
+# Exact reading names (matched case-insensitively) with their HA device class
+# and native unit. Temperature readings are in Celsius, RSSI in dBm.
+SENSOR_CLASSES: dict[str, tuple[SensorDeviceClass, str]] = {
+    "temperature": (SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS),
+    "desiredtemperature": (SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS),
+    "rssi": (
+        SensorDeviceClass.SIGNAL_STRENGTH,
+        UnitOfSignalStrength.DECIBELS_MILLIWATT,
+    ),
+}
+
+
+def _classify(reading_name: str) -> tuple[SensorDeviceClass, str] | None:
+    """Return (device class, unit) for a known reading, else None."""
+    return SENSOR_CLASSES.get(reading_name.lower())
+
+
+def _parse_number(value) -> float | None:
+    """Parse the leading numeric token of a reading value, e.g. '21.5 C'."""
+    if value is None:
+        return None
+    try:
+        return float(str(value).split()[0])
+    except (IndexError, ValueError):
+        return None
 
 
 def _parse_device_filter(devices_str: str) -> set[str] | None:
@@ -65,8 +96,14 @@ class FhemSensor(FhemEntity, SensorEntity):
         self._reading_name = reading_name
         self._attr_unique_id = f"{device_name}_{reading_name}"
         self._attr_name = reading_name
+        classified = _classify(reading_name)
+        if classified is not None:
+            self._attr_device_class, self._attr_native_unit_of_measurement = classified
 
     @property
     def native_value(self):
         readings = self.coordinator.data.get(self._device_name, {}).get("readings", {})
-        return readings.get(self._reading_name)
+        value = readings.get(self._reading_name)
+        if _classify(self._reading_name) is not None:
+            return _parse_number(value)
+        return value
