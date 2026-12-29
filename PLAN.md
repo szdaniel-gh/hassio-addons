@@ -31,6 +31,7 @@
 - Polls all FHEM devices on configurable interval (default 30s)
 - Creates one sensor per reading per device
 - Sensor device classes are assigned by exact (case-insensitive) reading name only: `temperature` and `desiredTemperature` get `SensorDeviceClass.TEMPERATURE` with native unit °C, `RSSI` gets `SensorDeviceClass.SIGNAL_STRENGTH` with native unit dBm; classified sensors return a parsed numeric value, all others return the raw FHEM string
+- Current HA API: `SensorDeviceClass` is imported from `homeassistant.components.sensor` (not `homeassistant.const`), and dBm is the `SIGNAL_STRENGTH_DECIBELS_MILLIWATT` constant from `homeassistant.const` — there is no `UnitOfSignalStrength` enum
 - Creates switch entities for binary readings (onOff, openClosed, lockedUnlocked, activeInactive), each with its own on/off values (on/off, open/closed, locked/unlocked, active/inactive) used for both reading and `set` commands
 - Device info derived from FHEM device TYPE attribute
 
@@ -82,7 +83,9 @@
 - No automated tests. Verified manually against a live FHEM container (2026-12-27):
   - Add-on web auth: set, change, and clear credentials via `pre-start.sh` (401 unauthenticated/bad, 200 good; hashed only, no duplicates, lines removed when cleared)
   - Switch on/off value mapping for all four binary readings (stubbed-HA unit test)
-  - Sensor device-class mapping for `temperature`/`desiredTemperature`/`RSSI` (stubbed-HA unit test, 2026-12-29); live HA check still pending
+  - Sensor device-class mapping for `temperature`/`desiredTemperature`/`RSSI`: stubbed-HA unit test plus live test against FHEM at `192.168.47.8:8083` (59 devices, 63 classified sensors; one non-numeric `desiredTemperature='off'` returns `None`, as designed)
+  - Import fix after HA reported `ImportError: cannot import name 'SensorDeviceClass' from 'homeassistant.const'`: moved to `homeassistant.components.sensor` and `SIGNAL_STRENGTH_DECIBELS_MILLIWATT`; stub tests corrected to the real HA import layout and re-run against the live instance
+  - The accompanying `Detected blocking call to import_module` warning was a knock-on effect, not a separate bug: HA's loader retries a platform import in the event loop only when the executor import fails with `ImportError`, so it disappears once the import is fixed; `async_forward_entry_setups` in `__init__.py` needs no change
   - USB device permissions: reproduced "Permission denied" for the `fhem` user with a `660 root:root` device node; `pre-start.sh` chmod 666 fixes it (verified in the built image). Supervisor bind-mounts the node read-only, so `chmod` fails with "Read-only file system"; the group-membership fallback was verified against a read-only bind mount (auth path re-verified after the change)
   - CUL868 on HAOS: mapping the host by-id device to `/dev/ttyUSB0` inside the container fixed "Permission denied" (add-on 1.2.8, confirmed by the user 2026-12-27) after chmod, group fallback, `uart: true`, and `apparmor: false` alone had not
   - Integration API (`api.py`) against a live FHEM container: device listing, reading parsing, `set` commands, and Basic Auth (correct accepted, wrong/anonymous rejected) all work after switching to CSRF-token + plain-text parsing

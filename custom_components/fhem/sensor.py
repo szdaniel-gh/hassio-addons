@@ -2,13 +2,9 @@
 
 import logging
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import (
-    SensorDeviceClass,
-    UnitOfSignalStrength,
-    UnitOfTemperature,
-)
+from homeassistant.const import SIGNAL_STRENGTH_DECIBELS_MILLIWATT, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -25,10 +21,7 @@ SKIP_READINGS = {"state", "eventCount", "saveState", "readingsGroup"}
 SENSOR_CLASSES: dict[str, tuple[SensorDeviceClass, str]] = {
     "temperature": (SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS),
     "desiredtemperature": (SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS),
-    "rssi": (
-        SensorDeviceClass.SIGNAL_STRENGTH,
-        UnitOfSignalStrength.DECIBELS_MILLIWATT,
-    ),
+    "rssi": (SensorDeviceClass.SIGNAL_STRENGTH, SIGNAL_STRENGTH_DECIBELS_MILLIWATT),
 }
 
 
