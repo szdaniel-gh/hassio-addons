@@ -79,6 +79,7 @@
 - These filters are stored in `entry.options` and persist across HA restarts
 - Entity customizations (renamed entities, changed icons, etc.) are persisted by HA's entity registry using stable unique_ids (`{device_name}_{reading_name}`, with a `_switch` suffix for switches)
 - Filters apply to both sensors and switches; excluded readings are skipped in both platforms
+- The `state` reading is exposed as a sensor (it was previously skipped); only the internal FHEM readings `eventCount`, `saveState`, and `readingsGroup` remain hardcoded-skipped
 
 # Testing
 - No automated tests. Verified manually against a live FHEM container (2026-12-27):

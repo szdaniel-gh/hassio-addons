@@ -18,7 +18,7 @@ from .entity import FhemEntity
 
 _LOGGER = logging.getLogger(__name__)
 
-SKIP_READINGS = {"state", "eventCount", "saveState", "readingsGroup"}
+SKIP_READINGS = {"eventCount", "saveState", "readingsGroup"}
 
 # Exact reading names (matched case-insensitively) with their HA device class
 # and native unit. Temperature readings are in Celsius, RSSI in dBm.
