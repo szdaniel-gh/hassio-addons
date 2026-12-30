@@ -79,6 +79,7 @@ Set both to require Basic Auth on the FHEM web interface. The add-on applies the
 - Auto-discovers all FHEM devices and creates sensors for each reading
 - Advertises `temperature`/`desiredTemperature` readings as temperature sensors (°C) and `RSSI` as a signal-strength sensor (dBm); other readings stay generic
 - Advertises MAX `battery`/`batteryState` readings as battery sensors (%), mapping `ok` to 100 and `low` to 10; other types stay generic
+- Creates one climate entity per WallMountedThermostat (measured + target temperature, off/heat/auto); heating thermostats keep plain sensors
 - Creates switch entities for on/off readings (onOff, openClosed, lockedUnlocked, activeInactive), each with its own on/off values
 - Optional FHEM web authentication via add-on options (hashed, applied on start)
 - FTDI USB device mapped to `/dev/ttyUSB0` inside the container (CUL868 works on HAOS)

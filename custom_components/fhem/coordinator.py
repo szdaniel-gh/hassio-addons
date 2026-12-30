@@ -33,8 +33,7 @@ class FhemCoordinator(DataUpdateCoordinator[dict]):
                 name = dev.get("NAME", "")
                 if not name:
                     continue
-                readings = await self.api.get_readings(name)
-                data[name] = {"info": dev, "readings": readings}
+                data[name] = {"info": dev, **await self.api.get_device(name)}
             return data
         except Exception as err:
             raise UpdateFailed(f"Error fetching FHEM data: {err}") from err

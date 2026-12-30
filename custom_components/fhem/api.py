@@ -71,9 +71,14 @@ class FhemApi:
         """Return all defined FHEM devices as NAME/TYPE dicts."""
         return _parse_device_list(await self._request("list"))
 
+    async def get_device(self, device: str) -> dict:
+        """Return {'readings': ..., 'type': ...} for a device in one request."""
+        text = await self._request(f"list {device}")
+        return {"readings": _parse_readings(text), "type": _parse_device_type(text)}
+
     async def get_readings(self, device: str) -> dict:
         """Return readings for a device as a name -> value dict."""
-        return _parse_readings(await self._request(f"list {device}"))
+        return (await self.get_device(device))["readings"]
 
     async def set_value(self, device: str, command: str) -> dict:
         """Send a set command to a device."""
@@ -102,6 +107,19 @@ def _parse_device_list(text: str) -> list[dict]:
             if not _CLIENT_CONNECTION_RE.match(name):
                 devices.append({"NAME": name, "TYPE": device_type})
     return devices
+
+
+def _parse_device_type(text: str) -> str:
+    """Return the subtype from the Internals section, e.g. 'WallMountedThermostat'."""
+    in_internals = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.endswith(":") and len(stripped.split()) == 1:
+            in_internals = stripped[:-1] == "Internals"
+            continue
+        if in_internals and stripped.startswith("type "):
+            return stripped.split(None, 1)[1].strip()
+    return ""
 
 
 def _parse_readings(text: str) -> dict:
