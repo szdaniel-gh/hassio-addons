@@ -4,7 +4,11 @@ import logging
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import SIGNAL_STRENGTH_DECIBELS_MILLIWATT, UnitOfTemperature
+from homeassistant.const import (
+    SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    UnitOfRatio,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -24,10 +28,29 @@ SENSOR_CLASSES: dict[str, tuple[SensorDeviceClass, str]] = {
     "rssi": (SensorDeviceClass.SIGNAL_STRENGTH, SIGNAL_STRENGTH_DECIBELS_MILLIWATT),
 }
 
+# Type-specific readings, keyed by (device TYPE, reading name). MAX only
+# reports a binary battery flag, mapped to sentinel percentages.
+TYPE_SENSOR_CLASSES: dict[tuple[str, str], tuple[SensorDeviceClass, str]] = {
+    ("MAX", "battery"): (SensorDeviceClass.BATTERY, UnitOfRatio.PERCENTAGE),
+    ("MAX", "batterystate"): (SensorDeviceClass.BATTERY, UnitOfRatio.PERCENTAGE),
+}
+_BATTERY_VALUES = {"ok": 100.0, "low": 10.0}
 
-def _classify(reading_name: str) -> tuple[SensorDeviceClass, str] | None:
+
+def _classify(
+    reading_name: str, device_type: str = ""
+) -> tuple[SensorDeviceClass, str] | None:
     """Return (device class, unit) for a known reading, else None."""
-    return SENSOR_CLASSES.get(reading_name.lower())
+    return TYPE_SENSOR_CLASSES.get(
+        (device_type.upper(), reading_name.lower())
+    ) or SENSOR_CLASSES.get(reading_name.lower())
+
+
+def _parse_battery(value) -> float | None:
+    """Map a MAX battery flag ('ok'/'low') to a sentinel percentage."""
+    if value is None:
+        return None
+    return _BATTERY_VALUES.get(str(value).strip().lower())
 
 
 def _parse_number(value) -> float | None:
@@ -75,7 +98,14 @@ async def async_setup_entry(
         for reading_name in coordinator.data[device_name].get("readings", {}):
             if reading_name in SKIP_READINGS or reading_name in excluded_readings:
                 continue
-            entities.append(FhemSensor(coordinator, device_name, reading_name))
+            entities.append(
+                FhemSensor(
+                    coordinator,
+                    device_name,
+                    reading_name,
+                    coordinator.data[device_name].get("info", {}).get("TYPE", ""),
+                )
+            )
     async_add_entities(entities)
 
 
@@ -83,13 +113,18 @@ class FhemSensor(FhemEntity, SensorEntity):
     """A sensor backed by a FHEM reading."""
 
     def __init__(
-        self, coordinator: FhemCoordinator, device_name: str, reading_name: str
+        self,
+        coordinator: FhemCoordinator,
+        device_name: str,
+        reading_name: str,
+        device_type: str = "",
     ):
         super().__init__(coordinator, device_name)
         self._reading_name = reading_name
+        self._device_type = device_type
         self._attr_unique_id = f"{device_name}_{reading_name}"
         self._attr_name = reading_name
-        classified = _classify(reading_name)
+        classified = _classify(reading_name, device_type)
         if classified is not None:
             self._attr_device_class, self._attr_native_unit_of_measurement = classified
 
@@ -97,6 +132,9 @@ class FhemSensor(FhemEntity, SensorEntity):
     def native_value(self):
         readings = self.coordinator.data.get(self._device_name, {}).get("readings", {})
         value = readings.get(self._reading_name)
-        if _classify(self._reading_name) is not None:
-            return _parse_number(value)
-        return value
+        classified = _classify(self._reading_name, self._device_type)
+        if classified is None:
+            return value
+        if classified[0] == SensorDeviceClass.BATTERY:
+            return _parse_battery(value)
+        return _parse_number(value)
